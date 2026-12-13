@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b2436">
+<title>nanobot · PVRIG 纳米抗体筛选演示</title>
+<style>*{box-sizing:border-box}
+:root{--ink:#102e40;--teal:#007973;--pale:#e6f6f2;--muted:#486273;--line:#dae4e8}
+body{margin:0;font:1rem/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:#f3f7f8;color:var(--ink)}
+.wrap{max-width:1120px;width:91%;margin:auto}
+header{border-bottom:1px solid var(--line);background:white}
+.bar,.brand,.options,#run{display:flex;align-items:center;gap:12px}
+.bar{justify-content:space-between}
+header .bar{height:74px}
+.brand{font-size:1.45rem;font-weight:760;letter-spacing:-.6px;gap:9px}
+.brand span{font-size:.88rem;letter-spacing:0;font-weight:500;color:var(--muted);padding-left:18px;margin-left:9px;border-left:1px solid var(--line)}
+a,#download{color:var(--teal);text-underline-offset:4px}
+a{text-decoration:none;font-size:.94rem;font-weight:600}
+a:hover,#download:hover{text-decoration:underline}
+.intro{margin:clamp(26px,5vh,58px) 0 26px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(1.65rem,3.35vw,2.65rem);letter-spacing:-.035em;line-height:1.25}
+.intro p{font-size:1.07rem;margin-top:13px;color:var(--muted)}
+h2{font-size:1.22rem;line-height:1.45}
+.panel,.paper{background:#fff;border:1px solid var(--line);border-radius:17px;overflow:hidden;box-shadow:0 6px 22px #19344307}
+.panel{display:grid;grid-template-columns:1fr 1.04fr}
+.setup,.visual,.paper{min-width:0;padding:clamp(24px,3.2vw,42px)}
+.setup{display:flex;flex-direction:column;justify-content:center}
+.visual{background:#0b263a;color:#f5fffe;display:flex;flex-direction:column;justify-content:space-between}
+.visual h2{font-size:1.05rem}
+#mode{font-size:.84rem;color:#b6cdd7}
+.options{margin:20px 0 14px;gap:8px}
+button{font:inherit;color:inherit;font-weight:600;background:white;border:none;cursor:pointer;transition:background .15s}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #d48b18;outline-offset:3px}
+.options button{border-radius:9px;border:1px solid #cddadf;flex:1;padding:11px 0;font-size:.97rem}
+.options button:hover{background:#f3f9f9}
+button[aria-pressed=true],button[aria-pressed=true]:hover{color:#00635e;background:var(--pale);border-color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal)}
+#hint{min-height:3.35em;color:var(--muted)}
+#run{margin-top:21px;width:100%;background:var(--teal);color:white;border-radius:9px;padding:13px;justify-content:center;font-size:1.08rem}
+#run:hover{background:#00645f}
+button:disabled{opacity:.68;cursor:progress}
+#status{margin-top:10px;min-height:1.6em;color:var(--muted);font-size:.88rem}
+#status.bad{color:#ae3f17}
+#plot{width:100%;margin:12px 0;overflow:visible}
+#plot text{font-size:14px;font-family:inherit;fill:#c8dce7}
+#plot .point{font-size:16px;font-weight:650;fill:white}
+.readout{border-top:1px solid #365065;padding-top:14px;color:#bfd5df}
+#diff{color:#fff;font-size:1.75rem;line-height:1.2;font-variant-numeric:tabular-nums}
+.note,footer{font-size:.9rem;color:var(--muted)}
+.note{margin:17px 0 26px}
+#decision{border-left:4px solid var(--teal);background:#e0f3ee;padding:18px 24px;border-radius:0 12px 12px 0}
+#decision p,.paper p{margin-top:8px;color:#365463}
+.heading{margin:30px 0 14px}
+#download{background:transparent;padding:8px 0;font-size:.94rem}
+.paper{padding-top:28px;padding-bottom:16px}
+h3{font-size:1.15rem}
+details{border-top:1px solid var(--line);margin-top:22px;padding:14px 0}
+summary{cursor:pointer;color:var(--teal);font-size:.96rem;font-weight:600}
+details+h3{padding-top:22px;border-top:1px solid var(--line)}
+pre{padding:18px;background:#0b263a;border-radius:10px;color:white;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.86rem}
+#scores{margin:17px 0}
+.score{display:grid;grid-template-columns:58px 1fr 48px;align-items:center;gap:15px;margin:8px 0;font-variant-numeric:tabular-nums}
+.track{background:#edf2f4;border-radius:4px;overflow:hidden}
+.track div{height:12px;background:#98adb8}
+.score:first-child .track div{background:var(--teal)}
+table{width:100%;border-collapse:collapse;font-size:.925rem;margin:18px 0 4px;font-variant-numeric:tabular-nums}
+td,th{text-align:left;padding:11px 10px;overflow-wrap:anywhere}
+th{background:#eef4f6;color:var(--muted);white-space:nowrap}
+td{border-bottom:1px solid #e6edef}
+#ranking tr:first-child td{color:#006c65;background:#f1faf8;font-weight:600}
+footer.bar{margin:34px 0 0;padding:22px 0 34px;border-top:1px solid var(--line);font-size:.84rem}
+footer a{white-space:nowrap;font-size:.85rem}
+@media(max-width:840px){.panel{grid-template-columns:1fr}.visual{padding:22px 26px}#plot{max-width:480px;margin:8px auto}.setup{padding:25px}#hint{min-height:0}.intro p{font-size:1rem}.brand span{display:none}}
+@media(max-width:600px){header .bar{height:58px}.intro{margin:24px 0 18px}.setup,.paper,.visual{padding:19px 16px}.options{gap:6px;margin:15px 0 12px}.options button{font-size:.9rem;padding:9px 0}#run{margin-top:14px}#status{font-size:.82rem}#plot text{font-size:18px}#plot .point{font-size:19px}#diff{font-size:1.4rem}#decision{padding:16px}.note{font-size:.86rem}.bar{gap:8px}table,thead,tbody,tr,td{display:block}thead{display:none}tr{border-bottom:1px solid var(--line);padding:8px 0}td{display:grid;grid-template-columns:74px 1fr;border:none;padding:3px 6px;gap:8px}td::before{content:attr(data-label);font-size:.85rem;color:var(--muted)}.heading h2{font-size:1.1rem}}
+</style>
+<header><div class="wrap bar"><div class="brand"><svg viewBox="0 0 36 36" width="34" aria-hidden="true"><path d="M6 24V12L17.8 5 30 12V24L18 31Z" fill="none" stroke="#0a807d" stroke-width="3.5"/><path d="M6 24L18 17L30 24M18 17V5" fill="none" stroke="#0a807d" stroke-width="3.5"/><circle cx="18" cy="17" r="4" fill="#133248"/></svg>nanobot <span>抗体赛道 · 288</span></div><a href="https://github.com/lyksj200/nanobot-pvrig" target="_blank" rel="noopener">GitHub 源码</a></div></header>
+<main class="wrap">
+<div class="intro"><h1>PVRIG 纳米抗体筛选演示</h1>
+<p>首轮选出的样本能结合，但竞争不足。两份预测给出不同的位置时，下一轮该从哪里开始？</p></div>
+<section class="panel">
+<div class="setup">
+<h2>选择次轮模拟场景</h2>
+<div class="options" role="group" aria-label="次轮模拟场景">
+<button aria-pressed="true" data-case="shift">同向偏离</button><button aria-pressed="false" data-case="split">反向偏离</button><button aria-pressed="false" data-case="keep">接近原位</button>
+</div>
+<p id="hint"></p>
+<button id="run"><svg width="17" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1L15 8 3 15Z" fill="currentColor"/></svg><span>运行两轮筛选</span></button>
+<div id="status" role="status"></div>
+</div>
+<div class="visual">
+<div class="bar"><h2>模拟预测位置</h2><span id="mode">输入预览</span></div>
+<svg id="plot" viewBox="0 0 460 162" role="img" aria-label="相对于原摆位的一维偏移量"></svg>
+<div class="bar readout"><span>两份预测相差</span><strong id="diff"></strong></div>
+</div>
+</section>
+<p class="note">浏览器本地运行 Python。模型预测、物理打分和实验反馈均为模拟值，筛选、排序和父本追踪由程序现场计算。</p>
+<noscript>请启用 JavaScript 后运行演示。</noscript>
+<section id="results" hidden aria-label="本次演示结果">
+<div id="decision"></div>
+<div class="bar heading"><h2>两轮筛选结果</h2><button id="download">下载运行记录</button></div>
+<div class="paper">
+<h3>首轮 · 为什么选中 <span id="seed"></span>？</h3>
+<p id="first"></p><div id="scores"></div>
+<details><summary>查看每个样本的检查结果</summary><div id="checks"></div></details>
+<h3>次轮 · 两条路线分别选了谁？</h3>
+<p id="parents"></p><div id="ranking"></div>
+<details><summary>查看完整 Python 输出</summary><pre id="log"></pre></details>
+</div>
+</section>
+<footer class="bar"><span>nanobot &nbsp; / &nbsp; 2026 上海国际计算生物学创新大赛</span><a href="https://github.com/lyksj200/nanobot-pvrig/blob/main/LICENSE">开源许可</a></footer>
+</main>
+<script>// SPDX-License-Identifier: Apache-2.0
+const $=id=>document.getElementById(id);
+const choices=[...document.querySelectorAll('[data-case]')];
+const cases={
+  shift:[2.65,2.40,'两份预测都向右偏移。它们离原位较远，彼此却很接近。','两份预测指向同一侧。程序从这个新位置附近继续搜索。'],
+  split:[2.65,-2.40,'两份预测离原位的距离与同向场景相同，但偏移方向相反。','两份预测没有指向同一个位置。程序回到原位附近重新搜索。'],
+  keep:[.15,-.15,'两份预测都靠近原位。这组模拟样本也通过了物理检查。','两份预测都复现了原摆位。程序沿用已有骨架，直接选择下一轮父本。']
+};
+let current='shift',worker,timer;
+const signed=n=>(n>0?'+':'−')+Math.abs(n).toFixed(2);
+function draw(a,b){
+  const x=t=>267+t*54;
+  const row=(name,t,y,color)=>{
+    const pos=x(t),right=t<1.5;
+    return `<text x="0" y="${y+5}">${name}</text>
+      <path d="M105 ${y}H429" stroke="#345165" stroke-dasharray="3 4"/>
+      <path d="M267 ${y}H${pos}" stroke="${color}" stroke-width="3"/>
+      <circle cx="${pos}" cy="${y}" r="13" fill="${color}" opacity=".17"/>
+      <circle cx="${pos}" cy="${y}" r="6" fill="${color}"/>
+      <text class="point" x="${pos+(right?18:-18)}" y="${y-11}" text-anchor="${right?'start':'end'}">${signed(t)}</text>`;
+  };
+  $('plot').innerHTML=`<text x="267" y="16" text-anchor="middle">原位</text>
+    <path d="M267 23V133" stroke="#b7d4df" stroke-dasharray="4 4"/>
+    ${row('AF3',a,52,'#4de0c9')}${row('ESMFold2',b,108,'#ffbc69')}
+    <path d="M105 133H429" stroke="#7293a6"/>
+    ${[-3,-2,-1,0,1,2,3].map(n=>`<text x="${x(n)}" y="155" text-anchor="middle">${n}</text>`).join('')}
+    <text x="450" y="155" text-anchor="middle">Å</text>`;
+  $('diff').textContent=Math.abs(a-b).toFixed(2)+' Å';
+}
+function select(key){
+  current=key;
+  choices.forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.case===key)));
+  const [a,b,hint]=cases[key];
+  draw(a,b);
+  $('mode').textContent='输入预览';
+  $('hint').textContent=hint;
+  $('results').hidden=true;
+  $('status').className='';
+  $('status').textContent=worker?'环境已就绪，可直接运行。':location.protocol==='file:'?'离线版已包含 Python 和 NumPy。':'首次从 jsDelivr 加载约 16 MB，之后可直接切换场景。';
+}
+function table(id,headers,rows){
+  const t=document.createElement('table');
+  const head=t.createTHead().insertRow();
+  headers.forEach(h=>{const th=document.createElement('th');th.scope='col';th.textContent=h;head.append(th)});
+  const body=t.createTBody();
+  rows.forEach(row=>{
+    const tr=body.insertRow();
+    row.forEach((v,i)=>{const cell=tr.insertCell();cell.dataset.label=headers[i];cell.textContent=v});
+  });
+  $(id).replaceChildren(t);
+}
+function render(log,key){
+  const part=log.split('=== nanobot · 次轮 · ')[0];
+  const scores=[...part.matchAll(/\d+\. (toy-\w)\s+分项 .*?综合分 ([\d.]+)/g)];
+  const seed=scores[0][1];
+  const checks=[...part.matchAll(/^\s+(toy-\w)\s+([\d.]+ Å)\s+(\S+)\s+(\S+)/gm)].map(m=>m.slice(1));
+  const ranking=[...log.matchAll(/^\s+(\d+)\s+([AB])\s+(\S+)\s+\|\s+(\S+)\s+\|\s+(\S+)/gm)].map(m=>m.slice(1));
+  const parents=[...log.matchAll(/路线 ([AB]) 选 (\S+?)，/g)];
+  const move=log.match(/摆位决策 · (.+)/)[1];
+  const gap=log.match(/彼此相差 ([\d.]+ Å)/)[1];
+  const count=log.match(/(\d+ 条摆位提案通过几何和差异检查)/);
+  if(ranking.length!==8||checks.length!==5||parents.length!==2||scores.length!==2||gap!==$('diff').textContent)throw Error('output');
+  $('mode').textContent='Python 复核完成';
+  $('diff').textContent=gap;
+  $('decision').innerHTML='<h2></h2><p></p>';
+  $('decision').firstChild.textContent='B 路线的决定 · '+move;
+  $('decision').lastChild.textContent=cases[key][3]+(count?'本次有 '+count[1]+'。':'');
+  $('seed').textContent=seed;
+  $('first').textContent='6 条模拟记录去重后剩 5 条，2 条进入排序。置信度、物理质量、界面质量分别占 40%、40%、20%。'+seed+' 综合分最高，但模拟实验显示它能结合、竞争不足。';
+  $('scores').innerHTML=scores.map(([,name,value])=>`<div class="score"><b>${name}</b><div class="track"><div style="width:${Number(value)}%"></div></div><b>${value}</b></div>`).join('');
+  table('checks',['样本','AF3 偏差','模拟界面能','检查结果'],checks);
+  $('parents').textContent='A 路线保持原方向，选出 '+parents[0][2]+'。B 路线按本次摆位判断，选出 '+parents[1][2]+'。两路各再迭代一次，合并后按质量和多样性排序。';
+  table('ranking',['排名','路线','模拟子代','直接父本','骨架来源'],ranking);
+  $('log').textContent=log;
+  $('results').hidden=false;
+}
+function busy(value){
+  [ ...choices,$('run') ].forEach(el=>el.disabled=value);
+  $('run').lastElementChild.textContent=value?'运行中…':'运行两轮筛选';
+  if(!value)clearTimeout(timer);
+}
+function failed(){
+  worker?.terminate();worker=null;busy(false);
+  $('results').hidden=true;
+  $('mode').textContent='输入预览';
+  $('status').className='bad';
+  $('status').textContent='运行未完成。请重试，或用桌面版 Chrome 打开离线版。';
+}
+function run(){
+  select(current);busy(true);
+  $('status').textContent='正在启动本地计算…';
+  timer=setTimeout(failed,120000);
+  try{
+    worker ||= new Worker("engine.js");
+    worker.onerror=failed;
+    worker.onmessage=({data})=>{
+      if(data.progress){$('status').textContent=data.progress+'…';return}
+      if(data.error||data.scenario!==current){failed();return}
+      try{render(data.log,current)}catch{failed();return}
+      busy(false);$('status').textContent='运行完成，已生成 8 条模拟推荐。';
+      if($('decision').getBoundingClientRect().bottom>innerHeight)$('decision').scrollIntoView({block:'center'});
+    };
+    worker.postMessage(current);
+  }catch{failed()}
+}
+choices.forEach(el=>el.onclick=()=>select(el.dataset.case));
+$('run').onclick=run;
+$('download').onclick=()=>{
+  const url=URL.createObjectURL(new Blob([$('log').textContent],{type:'text/plain;charset=utf-8'}));
+  const a=document.createElement('a');a.href=url;a.download='nanobot-'+current+'.txt';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+};
+select(current);
+</script>
+</html>
