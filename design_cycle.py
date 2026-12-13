@@ -232,11 +232,14 @@ def weighted_score(parts, weights):
     return sum(p * w for p, w in zip(parts, weights)) / sum(weights)
 
 
+INITIAL_WEIGHTS = (40, 40, 20)
+
+
 def initial_order(candidates, cutoff=2.0):
     """初始设计按结构和识别环相似度筛选。三项质量分取自筛后池内的百分位。"""
     pool = [r for r in candidates if r["physical_pass"] and 0 <= r["pose_error"] < cutoff
             and len(r["cdr_identity"]) == 3 and all(0 <= v < .8 for v in r["cdr_identity"])]
-    return sorted(pool, key=lambda r: (-weighted_score(r["quality_parts"], (40, 40, 20)),
+    return sorted(pool, key=lambda r: (-weighted_score(r["quality_parts"], INITIAL_WEIGHTS),
                                        -r["iptm"], r["interface_energy"], r["name"]))
 
 
@@ -295,11 +298,62 @@ def final_order(reviews, quality_parts, *, cutoff=2.0, iptm=0.8, chain_ptm=0.8):
     return result
 
 
-# 合成演示。三个场景共享同一组几何点，仅改变模拟小试结果。
+# 以下只使用合成数据。首轮用固定的模拟记录，次轮用几何点和整数标签。
+def first_round_demo():
+    """用虚构的阶段记录展示首轮，返回获得模拟实验反馈的样本名。"""
+    print("=== nanobot · 首轮（模拟） ===")
+    # 每行是一条虚构记录，最后一列是预设的三项质量分，不是模型实测值。
+    # 名称、重复标记、姿态偏差、物理检查、三段相似度、置信度、界面能、质量分。
+    records = [
+        ("toy-A", 1, 0.9, True,  (.4, .3, .5), .88, -8, (95, 65, 75)),
+        ("toy-B", 2, 3.1, None,  None,          .76, None, None),
+        ("toy-C", 3, 1.2, False, None,          .86, -3, None),
+        ("toy-D", 4, 0.7, True,  (.5, .5, .4), .85, -9, (85, 95, 80)),
+        ("toy-E", 5, 1.1, True,  (.4, .9, .3), .84, -7, None),
+        ("toy-F", 1, None, None, None,          None, None, None),
+    ]
+    print("1. BoltzGen 模拟输出 · 用匿名标记区分设计，重复记录只保留首次出现的一条。")
+    unique = {}
+    for row in records:
+        unique.setdefault(row[1], row)
+    print(f"   {len(records)} 条记录，去重后 {len(unique)} 条。")
+
+    # None 表示前一阶段已停止，后续没有模拟读数。
+    rows = [dict(name=name, pose_error=error, physical_pass=physical,
+                 cdr_identity=identity or (), iptm=confidence,
+                 interface_energy=energy, quality_parts=parts)
+            for name, _, error, physical, identity, confidence, energy, parts in unique.values()]
+    print("2. AF3 模拟复核 · 对比预测位置与设计位置。")
+    print("3. Rosetta 模拟物理打分 · 读取界面能和物理检查结果，再核对识别环。")
+    print("   样本     AF3 偏差    模拟界面能    结果")
+    ordered = initial_order(rows)
+    for row in rows:
+        energy = row["interface_energy"]
+        if row["physical_pass"] is None:
+            status = "姿态未通过"
+        elif not row["physical_pass"]:
+            status = "物理检查未通过"
+        elif row not in ordered:
+            status = "相似性检查未通过"
+        else:
+            status = "进入排序"
+        value = "—" if energy is None else f"{energy:.1f}"
+        print(f'   {row["name"]}     {row["pose_error"]:.1f} Å      {value:>6}       {status}')
+
+    print("4. 首轮推荐 · 置信度、物理质量、界面质量均为模拟分项。")
+    for rank, row in enumerate(ordered, 1):
+        parts = row["quality_parts"]
+        score = weighted_score(parts, INITIAL_WEIGHTS)
+        print(f'   {rank}. {row["name"]}    分项 {parts}    综合分 {score:.1f}')
+    selected = ordered[0]["name"]
+    print(f"模拟实验反馈 · {selected} 能结合，竞争不足。")
+    return selected
+
+
 SCENARIOS = ("shift", "split", "keep")
 
 
-def demo(scenario="shift"):
+def demo(scenario="shift", seed_name="seed"):
     """几何点和整数标签构成的演示；回调提供虚构的模型返回值。"""
     # 两个数字分别是两次模拟预测沿 x 轴偏离设计位置的距离（Å）。
     pilot_offsets = {"shift": (2.65, 2.40), "split": (2.65, -2.40), "keep": (.15, -.10)}
@@ -311,8 +365,8 @@ def demo(scenario="shift"):
     grid = np.array([(x, y, 0.) for x in (0, 3, 6) for y in (0, 3, 6)])
     start = Pose(points(grid), points(grid[:6] + [0, 0, 3.5]))
     loops, protected = ((1, 2), (3, 4), (5,)), frozenset({6})
-    seed = Template("seed", "A", start, tuple(range(6)), loops,
-                    contact_mask(start, loops, protected, per_loop=1), protected, "seed")
+    seed = Template(seed_name, "A", start, tuple(range(6)), loops,
+                    contact_mask(start, loops, protected, per_loop=1), protected, seed_name)
     rules = InterfaceRules(min_pairs=4, min_target=3, min_binder=3, min_epitope=2)
     epitope, core = {2, 3, 5, 6, 8}, {5}
 
@@ -356,7 +410,7 @@ def demo(scenario="shift"):
     def run(parents):
         return design_round(parents, sample, predict, relax, similarity, seen)[0]
 
-    print("模拟输入：能结合，竞争不足。几何点表示结构，整数表示可变位置上的选择。")
+    print(f"模拟输入：以 {seed_name} 为起点。能结合，竞争不足。几何点表示结构，整数表示可变位置上的选择。")
     print("A 保留原摆位。B 先试一小批。模型预测和物理评分均为模拟值。")
     probe = replace(seed, name="probe", route="B", mutable=frozenset({1, 2, 3, 4, 5}))
 
@@ -400,7 +454,7 @@ def demo(scenario="shift"):
     # 合成的分项分数仅用于走通排序。
     parts = {r.design.name: (75 + i, 80, 72, 78, 70) for i, r in enumerate(candidates)}
     ordered = final_order(candidates, parts)
-    print(f"4. 推荐顺序 · 下一轮得到 {len(second)} 个复核结果。两轮合并，按质量和多样性排序。")
+    print(f"4. 次轮推荐 · 下一批得到 {len(second)} 个复核结果。合并两批，按质量和多样性排序。")
     print("   名次  路线  子代  |  直接父本  |  骨架来源")
     for rank, r in enumerate(ordered, 1):
         print(f"   {rank:>2}    {r.parent.route}    {r.design.name}  |  {r.parent.name}  |  {r.parent.founder}")
@@ -409,15 +463,25 @@ def demo(scenario="shift"):
 def main(argv=None):
     import argparse
 
-    parser = argparse.ArgumentParser(description="用合成数据演示两条路线如何选择摆位和下一轮父本。")
+    parser = argparse.ArgumentParser(description="用合成数据演示首轮筛选和次轮迭代。")
     parser.add_argument(
-        "--scenario", choices=(*SCENARIOS, "all"), default="shift",
-        help="shift 同向偏离（默认），split 方向分散，keep 保持原位，all 依次比较三种场景",
+        "--round", dest="stage", choices=("first", "second", "both"), default="both",
+        help="first 只看首轮，second 只看次轮，both 串联两轮（默认）",
     )
-    scenario = parser.parse_args(argv).scenario
+    parser.add_argument(
+        "--scenario", choices=(*SCENARIOS, "all"),
+        help="次轮场景：shift 同向偏离（默认），split 方向分散，keep 保持原位，all 依次比较三种场景",
+    )
+    args = parser.parse_args(argv)
+    if args.stage == "first" and args.scenario is not None:
+        parser.error("--scenario 只适用于包含次轮的演示")
+    seed_name = "seed" if args.stage == "second" else first_round_demo()
+    if args.stage == "first":
+        return
+    scenario = args.scenario or "shift"
     for case in SCENARIOS if scenario == "all" else (scenario,):
-        print(f"=== nanobot · {case} ===")
-        demo(case)
+        print(f"=== nanobot · 次轮 · {case} ===")
+        demo(case, seed_name)
 
 
 if __name__ == "__main__":

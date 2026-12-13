@@ -33,6 +33,21 @@ class DemoTest(unittest.TestCase):
     def test_default_is_shift(self):
         self.assertEqual(self.output(), self.output("--scenario", "shift"))
 
+    def test_first_round(self):
+        out = self.output("--round", "first")
+        for label in ("BoltzGen", "AF3", "Rosetta", "姿态未通过", "物理检查未通过",
+                      "相似性检查未通过", "1. toy-D", "综合分 88.0", "2. toy-A"):
+            self.assertIn(label, out)
+        self.assertNotIn("toy-F", out)
+        self.assertNotIn("摆位决策", out)
+
+    def test_round_handoff(self):
+        out = self.output()
+        self.assertTrue(out.startswith(self.output("--round", "first")))
+        self.assertIn("以 toy-D 为起点", out)
+        self.assertIn("路线 A 选 toy-D/", out)
+        self.assertNotIn("BoltzGen", self.output("--round", "second"))
+
     def test_decisions(self):
         for case, expected in CASES.items():
             with self.subTest(case=case):
@@ -45,13 +60,16 @@ class DemoTest(unittest.TestCase):
                 self.assertIn("骨架来源", out)
 
     def test_cases_are_independent(self):
-        separate = "".join(self.output("--scenario", case) for case in CASES)
-        self.assertEqual(self.output("--scenario", "all"), separate)
+        first = self.output("--round", "first")
+        separate = "".join(self.output("--scenario", case).removeprefix(first) for case in CASES)
+        self.assertEqual(self.output("--scenario", "all"), first + separate)
 
     def test_invalid_input(self):
-        result = run_demo("--scenario", "unknown")
-        self.assertEqual(result.returncode, 2)
-        self.assertNotIn("Traceback", result.stderr)
+        for args in [("--scenario", "unknown"), ("--round", "first", "--scenario", "keep")]:
+            with self.subTest(args=args):
+                result = run_demo(*args)
+                self.assertEqual(result.returncode, 2)
+                self.assertNotIn("Traceback", result.stderr)
 
 
 if __name__ == "__main__":
