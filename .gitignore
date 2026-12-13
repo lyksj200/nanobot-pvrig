@@ -1,0 +1,14 @@
+# This public repository tracks only the documented demo and its tests.
+# Keep local experiments, credentials, data and generated output untracked.
+*
+!/.gitignore
+!/LICENSE
+!/README.md
+!/requirements.txt
+!/pose_search.py
+!/design_cycle.py
+!/tests/
+!/tests/test_demo.py
+!/.github/
+!/.github/workflows/
+!/.github/workflows/demo.yml
